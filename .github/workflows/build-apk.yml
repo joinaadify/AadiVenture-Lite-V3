@@ -105,6 +105,13 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
 
+      - name: Download offline assets and shrink the big images (smaller APK)
+        working-directory: ${{ steps.proj.outputs.dir }}
+        run: |
+          pip install --break-system-packages pillow 2>/dev/null || pip install pillow
+          python3 tools/fetch_offline_assets.py || true
+          python3 tools/shrink_images.py
+
       - name: Build debug APK (retries on network errors)
         working-directory: ${{ steps.proj.outputs.dir }}
         run: |
