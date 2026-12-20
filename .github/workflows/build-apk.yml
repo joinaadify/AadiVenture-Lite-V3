@@ -5,6 +5,9 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -137,3 +140,18 @@ jobs:
           name: AadiVenture-Lite-signed-release-apk
           path: ${{ steps.proj.outputs.dir }}/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
+
+      - name: Publish signed APK (GitHub Release + apk branch)
+        working-directory: ${{ steps.proj.outputs.dir }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -n1)
+          cp "$APK" "$RUNNER_TEMP/AadiVenture-Lite-signed.apk"
+          gh release delete latest-apk --cleanup-tag --yes --repo "$GITHUB_REPOSITORY" 2>/dev/null || true
+          gh release create latest-apk "$RUNNER_TEMP/AadiVenture-Lite-signed.apk" --repo "$GITHUB_REPOSITORY" \
+            --title "Signed APK (build ${{ github.run_number }})" --notes "Signed release APK from commit ${GITHUB_SHA::7}"
+          cd "$RUNNER_TEMP" && rm -rf apkb && mkdir apkb && cd apkb && git init -q && git checkout -q -b apk
+          cp "$RUNNER_TEMP/AadiVenture-Lite-signed.apk" .
+          git add . && git -c user.name=github-actions -c user.email=actions@github.com commit -q -m "Signed APK build ${{ github.run_number }}"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" apk
